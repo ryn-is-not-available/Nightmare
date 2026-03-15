@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "239369954508",
+    "project_id": "nightmare-daily",
+    "storage_bucket": "nightmare-daily.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:239369954508:android:d03b6e53220db2561ace69",
+        "android_client_info": {
+          "package_name": "com.example.nightmare_daily"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHi4psZS4X8_x2NwmofpGrz9gXvSJw6QA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

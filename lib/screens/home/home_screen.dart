@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/constants/app_constants.dart';
+import '../../providers/story_provider.dart';
+import 'widgets/header_widget.dart';
+import 'widgets/story_card.dart';
+import 'widgets/loading_shimmer.dart';
+import 'widgets/error_view.dart';
+
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final storiesAsync = ref.watch(dailyStoriesProvider);
+
+    return Scaffold(
+      backgroundColor: AppColors.void_black,
+      body: SafeArea(
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+
+            // ── Header — always visible ──────────────────────────────
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.screenPadding,
+                AppConstants.sectionSpacing,
+                AppConstants.screenPadding,
+                0,
+              ),
+              sliver: const SliverToBoxAdapter(child: HeaderWidget()),
+            ),
+
+            // ── "Today's Stories" label ──────────────────────────────
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.screenPadding,
+                AppConstants.sectionSpacing,
+                AppConstants.screenPadding,
+                12,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  "TODAY'S STORIES",
+                  style: GoogleFonts.inter(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 3.5,
+                    color: AppColors.dimText,
+                  ),
+                ),
+              ),
+            ),
+
+            // ── Story cards — switch on async state ──────────────────
+            storiesAsync.when(
+              loading: () => const SliverToBoxAdapter(
+                child: LoadingShimmer(),
+              ),
+              // ← fixed: proper lambda with typed error
+              error: (e, _) => SliverToBoxAdapter(
+                child: ErrorView(
+                  type:    DailyStoriesErrorType.unknown,
+                  message: e.toString(),
+                  onRetry: () => ref
+                      .read(dailyStoriesProvider.notifier)
+                      .refresh(),
+                ),
+              ),
+              data: (state) => switch (state) {
+                DailyStoriesLoading() => const SliverToBoxAdapter(
+                    child: LoadingShimmer(),
+                  ),
+                // ← fixed: added type field to match Step 4 model
+                DailyStoriesError(:final type, :final message) =>
+                  SliverToBoxAdapter(
+                    child: ErrorView(
+                      type:    type,
+                      message: message,
+                      onRetry: () => ref
+                          .read(dailyStoriesProvider.notifier)
+                          .refresh(),
+                    ),
+                  ),
+                DailyStoriesLoaded(:final morning, :final night) =>
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppConstants.screenPadding,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        StoryCard(story: morning),
+                        const SizedBox(height: 16),
+                        StoryCard(story: night),
+                      ]),
+                    ),
+                  ),
+              },
+            ),
+
+            // ── Bottom breathing room + footer ───────────────────────
+            const SliverToBoxAdapter(child: SizedBox(height: 60)),
+            SliverPadding(
+              padding: const EdgeInsets.only(bottom: 32),
+              sliver: SliverToBoxAdapter(
+                child: Center(
+                  child: Text(
+                    'NEW STORIES ARRIVE AT DAWN & DUSK',
+                    style: GoogleFonts.inter(
+                      fontSize: 8,
+                      letterSpacing: 2.5,
+                      color: AppColors.dimText,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
