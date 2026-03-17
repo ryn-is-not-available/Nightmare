@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';   // ← new
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'firebase_options.dart';
 import 'core/theme/app_theme.dart';
 import 'data/local/story_local_repository.dart';
+import 'data/local/progress_repository.dart';              // ← new
 import 'models/story_model.dart';
-import 'services/push_notification_service.dart';               // ← new
+import 'services/push_notification_service.dart';
 import 'screens/home/home_screen.dart';
 
 void main() async {
@@ -28,24 +30,32 @@ void main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
 
-  // ── Firebase ─────────────────────────────────────────────────────────────
+  // ── Background audio — must init BEFORE Firebase ──────────────────────────
+  await JustAudioBackground.init(
+    androidNotificationChannelId:   'com.nightmare.daily.audio',
+    androidNotificationChannelName: 'Nightmare Daily Audio',
+    androidNotificationOngoing:     true,
+    androidStopForegroundOnPause:   true,
+    androidNotificationIcon:        'drawable/launch_background',
+    preloadArtwork:                 false,
+  );
+
+  // ── Firebase ──────────────────────────────────────────────────────────────
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
   // ── Background message handler ────────────────────────────────────────────
-  // Must be registered immediately after Firebase.initializeApp() and before
-  // any other Firebase calls. FCM requires a top-level function here.
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
   // ── Push notifications ────────────────────────────────────────────────────
-  // Requests permission, fetches token, wires foreground listener.
   await PushNotificationService.instance.initialize();
 
-  // ── Hive ─────────────────────────────────────────────────────────────────
+  // ── Hive ──────────────────────────────────────────────────────────────────
   await Hive.initFlutter();
   Hive.registerAdapter(StoryModelAdapter());
   await StoryLocalRepository.openBox();
+  await ProgressRepository.openBox();                      // ← new
 
   runApp(
     const ProviderScope(

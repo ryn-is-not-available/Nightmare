@@ -122,6 +122,7 @@ class StoryRemoteRepository {
         isMorningStory:  isMorningStory,
         date:            date,
         readTimeMinutes: (map['readTimeMinutes'] as num?)?.toInt() ?? 5,
+        author:          map['author'] as String? ?? 'Anonymous',
         isAudioDownloaded: false,
       );
     } catch (e) {

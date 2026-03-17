@@ -37,6 +37,9 @@ class StoryModel extends HiveObject {
   @HiveField(10)
   bool isAudioDownloaded;
 
+  @HiveField(11)
+  final String author;
+
   StoryModel({
     required this.id,
     required this.title,
@@ -49,6 +52,7 @@ class StoryModel extends HiveObject {
     required this.readTimeMinutes,
     this.localAudioPath,
     this.isAudioDownloaded = false,
+    this.author= 'Anonymous'
   });
 
   // ── Dummy data seeds ─────────────────────────────────────────────────
@@ -67,6 +71,7 @@ class StoryModel extends HiveObject {
         subtitle: 'Some doors are drawn, not found.',
         teaser: 'He had mapped every continent, every coastline known to man. '
             'What he found beneath the ice was never meant to be charted.',
+        author: 'Anonymous',
         bodyText: '''He had mapped every continent, every coastline known to man. What he found beneath the ice was never meant to be charted.
 
 The coordinates arrived in a wax-sealed envelope, no return address, no postage. Just his name in handwriting he almost recognized as his own — but older, more afraid.

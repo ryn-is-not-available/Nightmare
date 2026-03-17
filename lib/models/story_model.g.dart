@@ -28,13 +28,14 @@ class StoryModelAdapter extends TypeAdapter<StoryModel> {
       readTimeMinutes: fields[8] as int,
       localAudioPath: fields[9] as String?,
       isAudioDownloaded: fields[10] as bool,
+      author: fields[11] as String,
     );
   }
 
   @override
   void write(BinaryWriter writer, StoryModel obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(12)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -56,7 +57,9 @@ class StoryModelAdapter extends TypeAdapter<StoryModel> {
       ..writeByte(9)
       ..write(obj.localAudioPath)
       ..writeByte(10)
-      ..write(obj.isAudioDownloaded);
+      ..write(obj.isAudioDownloaded)
+      ..writeByte(11)
+      ..write(obj.author);
   }
 
   @override
