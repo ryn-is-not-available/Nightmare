@@ -31,12 +31,7 @@ class StoryRemoteRepository {
 
   // ── Date key ──────────────────────────────────────────────────────────────
 
-  static String get _todayKey {
-    final now = DateTime.now();
-    return '${now.year}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
-  }
+  static String get _todayKey => _dateKey(DateTime.now());
 
   // ── Public API ────────────────────────────────────────────────────────────
 
@@ -141,6 +136,60 @@ class StoryRemoteRepository {
       throw StoryFetchException("Missing required field: '$key'");
     }
     return value.toString();
+  }
+
+
+  /// Fetches the last [days] days of stories excluding today.
+  /// Returns a list of pairs sorted newest first.
+  /// Documents that don't exist yet are silently skipped.
+  Future<List<({StoryModel morning, StoryModel night})>> fetchArchiveStories({
+    int days = 6,
+  }) async {
+    final results = <({StoryModel morning, StoryModel night})>[];
+
+    for (int i = 1; i <= days; i++) {
+      final date = _dateKey(DateTime.now().subtract(Duration(days: i)));
+
+      try {
+        final doc = await _db
+            .collection(_collection)
+            .doc(date)
+            .get(const GetOptions(source: Source.serverAndCache));
+
+        if (!doc.exists || doc.data() == null) continue;
+
+        final data      = doc.data()!;
+        final morningMap = data['morning'];
+        final nightMap   = data['night'];
+
+        if (morningMap == null || nightMap == null) continue;
+
+        results.add((
+          morning: _parseStory(
+            map:           morningMap as Map<String, dynamic>,
+            date:          date,
+            isMorningStory: true,
+          ),
+          night: _parseStory(
+            map:           nightMap as Map<String, dynamic>,
+            date:          date,
+            isMorningStory: false,
+          ),
+        ));
+      } catch (_) {
+        // Skip days with missing or malformed documents silently
+        continue;
+      }
+    }
+
+    return results;
+  }
+
+  /// Formats any DateTime into the YYYY-MM-DD document key
+  static String _dateKey(DateTime dt) {
+    return '${dt.year}-'
+        '${dt.month.toString().padLeft(2, '0')}-'
+        '${dt.day.toString().padLeft(2, '0')}';
   }
 }
 

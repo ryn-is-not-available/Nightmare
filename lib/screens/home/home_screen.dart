@@ -8,6 +8,7 @@ import 'widgets/header_widget.dart';
 import 'widgets/story_card.dart';
 import 'widgets/loading_shimmer.dart';
 import 'widgets/error_view.dart';
+import 'widgets/archive_section.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -23,7 +24,7 @@ class HomeScreen extends ConsumerWidget {
           physics: const BouncingScrollPhysics(),
           slivers: [
 
-            // ── Header — always visible ──────────────────────────────
+            // ── Header ───────────────────────────────────────────────────
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
                 AppConstants.screenPadding,
@@ -34,7 +35,7 @@ class HomeScreen extends ConsumerWidget {
               sliver: const SliverToBoxAdapter(child: HeaderWidget()),
             ),
 
-            // ── "Today's Stories" label ──────────────────────────────
+            // ── Today's Stories label ─────────────────────────────────────
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
                 AppConstants.screenPadding,
@@ -46,21 +47,20 @@ class HomeScreen extends ConsumerWidget {
                 child: Text(
                   "TODAY'S STORIES",
                   style: GoogleFonts.inter(
-                    fontSize: 9,
+                    fontSize:   9,
                     fontWeight: FontWeight.w500,
                     letterSpacing: 3.5,
-                    color: AppColors.dimText,
+                    color:      AppColors.dimText,
                   ),
                 ),
               ),
             ),
 
-            // ── Story cards — switch on async state ──────────────────
+            // ── Today's story cards ───────────────────────────────────────
             storiesAsync.when(
               loading: () => const SliverToBoxAdapter(
                 child: LoadingShimmer(),
               ),
-              // ← fixed: proper lambda with typed error
               error: (e, _) => SliverToBoxAdapter(
                 child: ErrorView(
                   type:    DailyStoriesErrorType.unknown,
@@ -74,7 +74,6 @@ class HomeScreen extends ConsumerWidget {
                 DailyStoriesLoading() => const SliverToBoxAdapter(
                     child: LoadingShimmer(),
                   ),
-                // ← fixed: added type field to match Step 4 model
                 DailyStoriesError(:final type, :final message) =>
                   SliverToBoxAdapter(
                     child: ErrorView(
@@ -101,8 +100,24 @@ class HomeScreen extends ConsumerWidget {
               },
             ),
 
-            // ── Bottom breathing room + footer ───────────────────────
-            const SliverToBoxAdapter(child: SizedBox(height: 60)),
+            // ── Vault divider ─────────────────────────────────────────────
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.screenPadding,
+                AppConstants.sectionSpacing,
+                AppConstants.screenPadding,
+                16,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Container(height: 0.5, color: AppColors.cardBorder),
+              ),
+            ),
+
+            // ── Archive section ───────────────────────────────────────────
+            const ArchiveSection(),
+
+            // ── Footer ────────────────────────────────────────────────────
+            const SliverToBoxAdapter(child: SizedBox(height: 40)),
             SliverPadding(
               padding: const EdgeInsets.only(bottom: 32),
               sliver: SliverToBoxAdapter(
@@ -110,9 +125,9 @@ class HomeScreen extends ConsumerWidget {
                   child: Text(
                     'NEW STORIES ARRIVE AT DAWN & DUSK',
                     style: GoogleFonts.inter(
-                      fontSize: 8,
+                      fontSize:   8,
                       letterSpacing: 2.5,
-                      color: AppColors.dimText,
+                      color:      AppColors.dimText,
                     ),
                   ),
                 ),
