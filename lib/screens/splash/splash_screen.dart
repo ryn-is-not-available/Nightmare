@@ -2,12 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_colors.dart';
 
-/// The Flutter-layer splash screen.
-/// Shown after the native splash while Firebase, Hive, and fonts load.
-/// Navigates automatically when [onInitComplete] fires.
 class SplashScreen extends StatefulWidget {
   final Future<void> Function() onInitComplete;
-
   const SplashScreen({super.key, required this.onInitComplete});
 
   @override
@@ -17,55 +13,87 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
 
-  // ── Logo fade ─────────────────────────────────────────────────────────────
-  late final AnimationController _logoCtrl;
-  late final Animation<double>   _logoFade;
-  late final Animation<double>   _logoScale;
-
-  // ── Letter materialization ────────────────────────────────────────────────
-  late final AnimationController _textCtrl;
-
-  // ── Exit fade ─────────────────────────────────────────────────────────────
+  // ── One controller per text line ──────────────────────────────────────────
+  late final AnimationController _line1Ctrl;
+  late final AnimationController _line2Ctrl;
+  late final AnimationController _lineAccentCtrl;
   late final AnimationController _exitCtrl;
-  late final Animation<double>   _exitFade;
 
-  // Text to materialize
+  late final Animation<double> _line1Fade;
+  late final Animation<double> _line1Slide;
+  late final Animation<double> _line2Fade;
+  late final Animation<double> _line2Slide;
+  late final Animation<double> _accentWidth;
+  late final Animation<double> _exitFade;
+
+  // ── Cache text styles so they are never rebuilt ───────────────────────────
+  late final TextStyle _nightmareStyle;
+  late final TextStyle _dailyStyle;
+
   static const _line1 = 'NIGHTMARE';
   static const _line2 = 'DAILY';
 
-  // Delay between each letter appearing
-  static const _letterDelay = Duration(milliseconds: 80);
-
-  // How many letters are visible
+  // How many letters visible — drives the ClipRect width trick
   int _visibleLine1 = 0;
   int _visibleLine2 = 0;
 
-  bool _initDone = false;
+  static const _letterDelay = Duration(milliseconds: 75);
 
   @override
   void initState() {
     super.initState();
 
-    // ── Logo animation ────────────────────────────────────────────────────
-    _logoCtrl = AnimationController(
-      vsync:    this,
-      duration: const Duration(milliseconds: 1000),
+    // Cache styles once — never rebuilt
+    _nightmareStyle = GoogleFonts.cinzel(
+      fontSize:      32,
+      fontWeight:    FontWeight.w700,
+      letterSpacing: 10,
+      color:         AppColors.offWhite,
     );
-    _logoFade = CurvedAnimation(parent: _logoCtrl, curve: Curves.easeIn);
-    _logoScale = Tween<double>(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(parent: _logoCtrl, curve: Curves.easeOut),
-    );
-
-    // ── Text materialization controller ───────────────────────────────────
-    _textCtrl = AnimationController(
-      vsync:    this,
-      duration: const Duration(milliseconds: 100),
+    _dailyStyle = GoogleFonts.cinzel(
+      fontSize:      18,
+      fontWeight:    FontWeight.w700,
+      letterSpacing: 8,
+      color:         AppColors.bloodRed,
     );
 
-    // ── Exit fade ─────────────────────────────────────────────────────────
+    // ── Line 1 controller ─────────────────────────────────────────────────
+    _line1Ctrl = AnimationController(
+      vsync:    this,
+      duration: const Duration(milliseconds: 200),
+    );
+    _line1Fade = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _line1Ctrl, curve: Curves.easeIn),
+    );
+    _line1Slide = Tween<double>(begin: 8.0, end: 0.0).animate(
+      CurvedAnimation(parent: _line1Ctrl, curve: Curves.easeOut),
+    );
+
+    // ── Line 2 controller ─────────────────────────────────────────────────
+    _line2Ctrl = AnimationController(
+      vsync:    this,
+      duration: const Duration(milliseconds: 200),
+    );
+    _line2Fade = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _line2Ctrl, curve: Curves.easeIn),
+    );
+    _line2Slide = Tween<double>(begin: 8.0, end: 0.0).animate(
+      CurvedAnimation(parent: _line2Ctrl, curve: Curves.easeOut),
+    );
+
+    // ── Accent lines controller ───────────────────────────────────────────
+    _lineAccentCtrl = AnimationController(
+      vsync:    this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _accentWidth = Tween<double>(begin: 0.0, end: 24.0).animate(
+      CurvedAnimation(parent: _lineAccentCtrl, curve: Curves.easeOut),
+    );
+
+    // ── Exit controller ───────────────────────────────────────────────────
     _exitCtrl = AnimationController(
       vsync:    this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 700),
     );
     _exitFade = Tween<double>(begin: 1.0, end: 0.0).animate(
       CurvedAnimation(parent: _exitCtrl, curve: Curves.easeIn),
@@ -74,47 +102,54 @@ class _SplashScreenState extends State<SplashScreen>
     _startSequence();
   }
 
-  Future<void> _startSequence() async {
-    // 1. Start init in background immediately
+Future<void> _startSequence() async {
+    // Fire init immediately in background
     final initFuture = widget.onInitComplete();
 
-    // 2. Fade in logo
-    await _logoCtrl.forward();
-    await Future.delayed(const Duration(milliseconds: 300));
+    // Longer initial pause — gives the main thread time to breathe
+    // after the heavy init work (Firebase, Hive, RevenueCat) settles.
+    // This is what eliminates the frame skip on the first letters.
+    await Future.delayed(const Duration(milliseconds: 800));
+    if (!mounted) return;
 
-    // 3. Materialize NIGHTMARE letter by letter
+    // ── Materialize NIGHTMARE ─────────────────────────────────────────────
     for (int i = 1; i <= _line1.length; i++) {
       if (!mounted) return;
       setState(() => _visibleLine1 = i);
+      _line1Ctrl
+        ..reset()
+        ..forward();
       await Future.delayed(_letterDelay);
     }
 
-    // Small pause between lines
-    await Future.delayed(const Duration(milliseconds: 150));
+    await Future.delayed(const Duration(milliseconds: 200));
 
-    // 4. Materialize DAILY letter by letter
+    // ── Materialize DAILY ─────────────────────────────────────────────────
+    _lineAccentCtrl.forward();
+
     for (int i = 1; i <= _line2.length; i++) {
       if (!mounted) return;
       setState(() => _visibleLine2 = i);
+      _line2Ctrl
+        ..reset()
+        ..forward();
       await Future.delayed(_letterDelay);
     }
 
-    // 5. Wait for init to finish if it hasn't yet
+    // Wait for init to finish if it hasn't yet
     await initFuture;
-    _initDone = true;
 
-    // 6. Hold for a moment so it doesn't feel rushed
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    // 7. Fade out everything
+    await Future.delayed(const Duration(milliseconds: 700));
     if (!mounted) return;
+
     await _exitCtrl.forward();
   }
 
   @override
   void dispose() {
-    _logoCtrl.dispose();
-    _textCtrl.dispose();
+    _line1Ctrl.dispose();
+    _line2Ctrl.dispose();
+    _lineAccentCtrl.dispose();
     _exitCtrl.dispose();
     super.dispose();
   }
@@ -130,60 +165,50 @@ class _SplashScreenState extends State<SplashScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
 
-              // ── Logo ─────────────────────────────────────────────────────
-              FadeTransition(
-                opacity: _logoFade,
-                child: ScaleTransition(
-                  scale: _logoScale,
-                  child: Image.asset(
-                    'assets/icon.png',
-                    width:  90,
-                    height: 90,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 36),
-
               // ── NIGHTMARE ─────────────────────────────────────────────────
-              _MaterializingText(
-                fullText:    _line1,
+              _LetterRevealText(
+                fullText:     _line1,
                 visibleCount: _visibleLine1,
-                fontSize:    32,
-                letterSpacing: 10,
+                style:        _nightmareStyle,
+                fadeAnim:     _line1Fade,
+                slideAnim:    _line1Slide,
               ),
 
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
 
-              // ── DAILY ─────────────────────────────────────────────────────
+              // ── ── DAILY ── ───────────────────────────────────────────────
               Row(
-                mainAxisSize:       MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Blood red line to the left of DAILY
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 400),
-                    width:    _visibleLine2 > 0 ? 24 : 0,
-                    height:   1,
-                    color:    AppColors.bloodRed,
-                    margin:   const EdgeInsets.only(right: 10),
+
+                  // Left accent line
+                  AnimatedBuilder(
+                    animation: _accentWidth,
+                    builder: (_, __) => Container(
+                      width:  _accentWidth.value,
+                      height: 1,
+                      color:  AppColors.bloodRed,
+                      margin: const EdgeInsets.only(right: 10),
+                    ),
                   ),
 
-                  _MaterializingText(
+                  _LetterRevealText(
                     fullText:     _line2,
                     visibleCount: _visibleLine2,
-                    fontSize:     18,
-                    letterSpacing: 8,
-                    color:        AppColors.bloodRed,
+                    style:        _dailyStyle,
+                    fadeAnim:     _line2Fade,
+                    slideAnim:    _line2Slide,
                   ),
 
-                  // Blood red line to the right of DAILY
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 400),
-                    width:    _visibleLine2 > 0 ? 24 : 0,
-                    height:   1,
-                    color:    AppColors.bloodRed,
-                    margin:   const EdgeInsets.only(left: 10),
+                  // Right accent line
+                  AnimatedBuilder(
+                    animation: _accentWidth,
+                    builder: (_, __) => Container(
+                      width:  _accentWidth.value,
+                      height: 1,
+                      color:  AppColors.bloodRed,
+                      margin: const EdgeInsets.only(left: 10),
+                    ),
                   ),
                 ],
               ),
@@ -195,48 +220,61 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-// ── Materializing text widget ─────────────────────────────────────────────────
+// ── Letter reveal text ────────────────────────────────────────────────────────
+// Renders the full text invisibly to lock in the layout width,
+// then reveals letters by switching their color from transparent to visible.
+// This avoids layout shifts and widget tree churn on every letter tick.
 
-class _MaterializingText extends StatelessWidget {
-  final String  fullText;
-  final int     visibleCount;
-  final double  fontSize;
-  final double  letterSpacing;
-  final Color   color;
+class _LetterRevealText extends StatelessWidget {
+  final String            fullText;
+  final int               visibleCount;
+  final TextStyle         style;
+  final Animation<double> fadeAnim;
+  final Animation<double> slideAnim;
 
-  const _MaterializingText({
+  const _LetterRevealText({
     required this.fullText,
     required this.visibleCount,
-    required this.fontSize,
-    required this.letterSpacing,
-    this.color = const Color(0xFFE0E0E0),
+    required this.style,
+    required this.fadeAnim,
+    required this.slideAnim,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(fullText.length, (i) {
-        final visible = i < visibleCount;
-        return AnimatedOpacity(
-          duration: const Duration(milliseconds: 120),
-          opacity:  visible ? 1.0 : 0.0,
-          child: AnimatedSlide(
-            duration: const Duration(milliseconds: 200),
-            offset:   visible ? Offset.zero : const Offset(0, 0.3),
-            curve:    Curves.easeOut,
-            child: Text(
-              fullText[i],
-              style: GoogleFonts.cinzel(
-                fontSize:      fontSize,
-                fontWeight:    FontWeight.w700,
-                letterSpacing: letterSpacing,
-                color:         color,
+    return AnimatedBuilder(
+      animation: Listenable.merge([fadeAnim, slideAnim]),
+      builder: (_, __) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(fullText.length, (i) {
+            final isVisible     = i < visibleCount;
+            final isJustRevealed = i == visibleCount - 1;
+
+            // All letters always in tree — only color changes
+            // This prevents layout jank from widgets entering/leaving
+            final color = isVisible
+                ? (isJustRevealed
+                    // Newly revealed letter gets the fade+slide animation
+                    ? (style.color ?? Colors.white)
+                        .withOpacity(fadeAnim.value)
+                    // Already visible letters — full opacity, static
+                    : (style.color ?? Colors.white))
+                : Colors.transparent;   // Hidden but still takes space
+
+            return Transform.translate(
+              offset: Offset(
+                0,
+                isJustRevealed ? slideAnim.value : 0,
               ),
-            ),
-          ),
+              child: Text(
+                fullText[i],
+                style: style.copyWith(color: color),
+              ),
+            );
+          }),
         );
-      }),
+      },
     );
   }
 }
