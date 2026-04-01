@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../providers/entitlement_provider.dart';
-import '../../../services/revenue_cat_service.dart';
+import '../../../data/local/onboarding_repository.dart';
+import '../../../services/whop_service.dart';
 
 class SlideCta extends ConsumerStatefulWidget {
   final Future<void> Function() onComplete;
@@ -16,20 +16,7 @@ class SlideCta extends ConsumerStatefulWidget {
 }
 
 class _SlideCtaState extends ConsumerState<SlideCta> {
-  bool          _isLoading   = false;
-  Offerings?    _offerings;
-  String?       _errorMessage;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadOfferings();
-  }
-
-  Future<void> _loadOfferings() async {
-    final offerings = await RevenueCatService.instance.fetchOfferings();
-    if (mounted) setState(() => _offerings = offerings);
-  }
+  bool _isLoading = false;
 
   Future<void> _startFree() async {
     setState(() => _isLoading = true);
@@ -37,46 +24,23 @@ class _SlideCtaState extends ConsumerState<SlideCta> {
   }
 
   Future<void> _goPremium() async {
-    final package = _offerings?.current?.availablePackages
-        .firstWhere(
-          (p) => p.packageType == PackageType.monthly,
-          orElse: () => _offerings!.current!.availablePackages.first,
-        );
-
-    if (package == null) {
-      setState(() =>
-          _errorMessage = 'Products unavailable. Try again later.');
-      return;
+    // Open Whop checkout in browser
+    final uri = Uri.parse(WhopService.checkoutUrl);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
-
-    setState(() => _isLoading = true);
-
-    final success = await ref
-        .read(entitlementProvider.notifier)
-        .purchase(package);
-
-    if (success) {
-      await widget.onComplete();
-    } else {
-      setState(() {
-        _isLoading    = false;
-        _errorMessage = 'Purchase failed. Try again.';
-      });
-    }
+    // After returning from browser, complete onboarding
+    // User will enter their key when they tap a vault story
+    if (mounted) await widget.onComplete();
   }
 
-  Future<void> _restore() async {
-    setState(() => _isLoading = true);
-    final success =
-        await ref.read(entitlementProvider.notifier).restore();
-    if (success) {
-      await widget.onComplete();
-    } else {
-      setState(() {
-        _isLoading    = false;
-        _errorMessage = 'Nothing to restore.';
-      });
-    }
+  Future<void> _enterKey() async {
+    // Mark onboarding done first so we go to home screen
+    await OnboardingRepository().markOnboardingSeen();
+    if (!mounted) return;
+
+    // Navigate to home then show license screen
+    await widget.onComplete();
   }
 
   @override
@@ -102,7 +66,8 @@ class _SlideCtaState extends ConsumerState<SlideCta> {
           const SizedBox(height: 12),
 
           Text(
-            'No commitment. Cancel anytime.\n'
+            '3 days free. Then \$6.99/month.\n'
+            'Cancel anytime on Whop.\n'
             'The dark will always be here.',
             style: GoogleFonts.lora(
               fontSize:  14,
@@ -126,51 +91,37 @@ class _SlideCtaState extends ConsumerState<SlideCta> {
             )
           else ...[
 
-            // ── Premium button ──────────────────────────────────────────
+            // ── Primary: Subscribe on Whop ─────────────────────────────
             _CtaButton(
-              label:       'GO PREMIUM  —  \$6.99 / MO',
-              filled:      true,
-              onTap:       _goPremium,
+              label:  'UNLOCK THE VAULT — \$6.99/MO',
+              filled: true,
+              onTap:  _goPremium,
             ),
 
             const SizedBox(height: 14),
 
-            // ── Free button ─────────────────────────────────────────────
+            // ── Secondary: Start free ──────────────────────────────────
             _CtaButton(
-              label:       'START FREE',
-              filled:      false,
-              onTap:       _startFree,
+              label:  'START FREE',
+              filled: false,
+              onTap:  _startFree,
             ),
 
             const SizedBox(height: 20),
 
-            // ── Restore ─────────────────────────────────────────────────
+            // ── Already have a key ─────────────────────────────────────
             Center(
               child: GestureDetector(
-                onTap: _restore,
+                onTap: _enterKey,
                 child: Text(
-                  'RESTORE PURCHASES',
+                  'I ALREADY HAVE A KEY',
                   style: GoogleFonts.inter(
-                    fontSize:   9,
+                    fontSize:      9,
                     letterSpacing: 2.5,
-                    color:      AppColors.dimText,
-                    decoration: TextDecoration.underline,
+                    color:         AppColors.dimText,
+                    decoration:    TextDecoration.underline,
                     decorationColor: AppColors.dimText,
                   ),
-                ),
-              ),
-            ),
-          ],
-
-          // ── Error message ───────────────────────────────────────────────
-          if (_errorMessage != null) ...[
-            const SizedBox(height: 16),
-            Center(
-              child: Text(
-                _errorMessage!,
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  color:    AppColors.bloodRed,
                 ),
               ),
             ),
@@ -213,11 +164,12 @@ class _CtaButtonState extends State<_CtaButton> {
           width:    double.infinity,
           padding:  const EdgeInsets.symmetric(vertical: 18),
           decoration: BoxDecoration(
-            color:        widget.filled
-                ? (_pressed ? AppColors.bloodRed.withOpacity(0.85)
-                            : AppColors.bloodRed)
+            color: widget.filled
+                ? (_pressed
+                    ? AppColors.bloodRed.withOpacity(0.85)
+                    : AppColors.bloodRed)
                 : Colors.transparent,
-            border:       Border.all(
+            border: Border.all(
               color: widget.filled
                   ? AppColors.bloodRed
                   : AppColors.cardBorder,
@@ -230,10 +182,10 @@ class _CtaButtonState extends State<_CtaButton> {
             child: Text(
               widget.label,
               style: GoogleFonts.inter(
-                fontSize:   11,
-                fontWeight: FontWeight.w600,
+                fontSize:      11,
+                fontWeight:    FontWeight.w600,
                 letterSpacing: 2.5,
-                color:      widget.filled
+                color: widget.filled
                     ? Colors.white
                     : AppColors.mutedText,
               ),

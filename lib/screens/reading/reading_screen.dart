@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';                        
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,21 +21,22 @@ class _ReadingScreenState extends ConsumerState<ReadingScreen>
 
   final ScrollController _scrollController = ScrollController();
 
-  // ── Progress bar ───────────────────────────────────────────────────────────
   double _readProgress = 0.0;
+  bool _isNavigatingOut = false; 
 
-  // ── Fade-in animation ──────────────────────────────────────────────────────
   late final AnimationController _fadeCtrl;
   late final Animation<double>   _fadeAnim;
+  late final dynamic _audioNotifier;
 
   @override
   void initState() {
     super.initState();
+    _audioNotifier = ref.read(audioServiceProvider.notifier);
 
-    // ── Fix 2: Hide status bar for immersive reading ───────────────────────
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    if (!kIsWeb) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
 
-    // Fade in over 1.5 seconds on load
     _fadeCtrl = AnimationController(
       vsync:    this,
       duration: const Duration(milliseconds: 1500),
@@ -47,57 +49,67 @@ class _ReadingScreenState extends ConsumerState<ReadingScreen>
 
     _scrollController.addListener(_onScroll);
 
-    // ── Fix 1: Only load/prepare the audio source — do NOT auto-play ──────
-    // The user must tap the play button. Audio will not start on its own.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(audioServiceProvider.notifier)
-          .loadStory(
-            widget.story.audioUrl,
-            title: widget.story.title,
-            author: widget.story.author,
-            imageUrl: 'https://images.unsplash.com/photo-1505635552518-3448ff116af3?q=80&w=1000&auto=format&fit=crop',
-            storyId:  widget.story.id,
-          );
+      _audioNotifier.loadStory(
+        widget.story.audioUrl,
+        title:    widget.story.title,
+        author:   widget.story.author,
+        imageUrl: 'https://images.unsplash.com/photo-1505635552518-3448ff116af3?q=80&w=1000&auto=format&fit=crop',
+        storyId:  widget.story.id,
+      );
     });
   }
 
   void _onScroll() {
+    if (!mounted || _isNavigatingOut) return;
+
     final pos     = _scrollController.position;
     final max     = pos.maxScrollExtent;
     final current = pos.pixels;
     if (max <= 0) return;
+    
     setState(() {
       _readProgress = (current / max).clamp(0.0, 1.0);
     });
   }
 
-  Future<void> _onBack() async {
-    // ── Pop immediately — never make the user wait for audio cleanup ────────
-    // Stop is fire-and-forget AFTER navigation. The autoDispose on the
-    // provider handles full cleanup once the screen leaves the tree.
-    if (mounted) Navigator.of(context).pop();
+  // The ultimate fix for Flutter Web Audio Freezes
+  void _safeExit() {
+    if (_isNavigatingOut) return;
+    _isNavigatingOut = true; // Lock down to prevent double-taps
 
-    // Stop and save position after navigation — user is already gone
-    await ref.read(audioServiceProvider.notifier).stop();
+    // 1. Get the user out of the screen IMMEDIATELY. No waiting.
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+
+    // 2. Fire the audio pause into the background slightly later.
+    // This allows the browser to clear the UI thread before handling audio.
+    Future.delayed(const Duration(milliseconds: 50), () {
+      try {
+        _audioNotifier.pause(); // DO NOT use stop() on web here
+      } catch (e) {
+        debugPrint("Silent background pause handled: $e");
+      }
+    });
   }
 
   @override
   void dispose() {
-    // ── Fix 2: Restore status bar + nav bar when leaving reading screen ────
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.manual,
-      overlays: SystemUiOverlay.values,
-    );
+    // Only standard UI cleanup here. No audio logic.
+    if (!kIsWeb) {
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: SystemUiOverlay.values,
+      );
+    }
 
     _fadeCtrl.dispose();
-    _scrollController
-      ..removeListener(_onScroll)
-      ..dispose();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     super.dispose();
   }
 
-  // ── Formatted date ─────────────────────────────────────────────────────────
   String get _formattedDate {
     final parts = widget.story.date.split('-');
     if (parts.length != 3) return widget.story.date;
@@ -117,9 +129,10 @@ class _ReadingScreenState extends ConsumerState<ReadingScreen>
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (!didPop) await _onBack();
+      canPop: false, // We intercept the back gesture entirely
+      onPopInvoked: (didPop) {
+        if (didPop) return;
+        _safeExit(); // Route back gestures to our safe exit
       },
       child: Scaffold(
         backgroundColor:        const Color(0xFF000000),
@@ -144,14 +157,11 @@ class _ReadingScreenState extends ConsumerState<ReadingScreen>
     );
   }
 
-  // ── AppBar with progress bar baked in ─────────────────────────────────────
-
   PreferredSizeWidget _buildAppBar() {
     return PreferredSize(
       preferredSize: const Size.fromHeight(kToolbarHeight),
       child: Stack(
         children: [
-          // Transparent app bar — back arrow only, no title
           AppBar(
             backgroundColor:           Colors.transparent,
             elevation:                 0,
@@ -162,11 +172,9 @@ class _ReadingScreenState extends ConsumerState<ReadingScreen>
                 color: AppColors.bloodRed,
                 size:  20,
               ),
-              onPressed: _onBack,
+              onPressed: _safeExit, // Route the back button to our safe exit
             ),
           ),
-
-          // ── Blood-red progress bar pinned to very top ──────────────
           Positioned(
             top:   0,
             left:  0,

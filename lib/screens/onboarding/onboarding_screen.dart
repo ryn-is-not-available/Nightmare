@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/local/onboarding_repository.dart';
-import '../../providers/entitlement_provider.dart';
 import '../../screens/home/home_screen.dart';
 import 'widgets/slide_hook.dart';
 import 'widgets/slide_what_we_are.dart';

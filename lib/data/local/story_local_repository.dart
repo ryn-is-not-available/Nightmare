@@ -37,12 +37,15 @@ class StoryLocalRepository {
   StoryModel? loadNightStory({String? date}) =>
       _box.get(_nightKey(date ?? _todayKey));
 
-  /// Returns both stories for today, or null if either is missing.
-  /// The provider treats a partial cache as a cache miss to stay consistent.
-  ({StoryModel morning, StoryModel night})? loadTodayStories() {
+  /// Returns both stories for today. 
+  /// Only returns null if BOTH are missing (a true cache miss).
+  ({StoryModel? morning, StoryModel? night})? loadTodayStories() {
     final morning = loadMorningStory();
     final night   = loadNightStory();
-    if (morning == null || night == null) return null;
+    
+    // If both are missing, we have nothing. Hit the network.
+    if (morning == null && night == null) return null;
+    
     return (morning: morning, night: night);
   }
 
@@ -56,12 +59,17 @@ class StoryLocalRepository {
   Future<void> saveNightStory(StoryModel story, {String? date}) =>
       _box.put(_nightKey(date ?? _todayKey), story);
 
+  // FIXED: Now accepts nullable stories and only saves what actually exists
   Future<void> saveTodayStories({
-    required StoryModel morning,
-    required StoryModel night,
+    StoryModel? morning,
+    StoryModel? night,
   }) async {
-    await saveMorningStory(morning);
-    await saveNightStory(night);
+    if (morning != null) {
+      await saveMorningStory(morning);
+    }
+    if (night != null) {
+      await saveNightStory(night);
+    }
   }
 
   /// Update audio path after download (Step 3).
@@ -91,6 +99,7 @@ class StoryLocalRepository {
 
     await _box.deleteAll(keysToDelete);
   }
+  
   // ── Garbage collection helpers (used by DailyStoriesNotifier) ─────────────
 
   /// Returns every key currently in the box.

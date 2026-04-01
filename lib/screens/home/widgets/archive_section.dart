@@ -5,8 +5,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../models/story_model.dart';
 import '../../../providers/archive_provider.dart';
-import '../../../providers/entitlement_provider.dart';
-import '../../../screens/paywall/paywall_screen.dart';
+import '../../../providers/license_provider.dart';
+import '../../../screens/onboarding/license/license_screen.dart';
 import '../../../screens/reading/reading_screen.dart';
 import '../../../shared/widgets/fade_page_route.dart';
 
@@ -15,17 +15,19 @@ class ArchiveSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final archiveAsync     = ref.watch(archiveProvider);
-    final entitlementAsync = ref.watch(entitlementProvider);
+    final archiveAsync = ref.watch(archiveProvider);
+    
+    // ── Use license provider instead of RevenueCat entitlement ────────────
+    final licenseAsync = ref.watch(licenseProvider);
+    final licenseState = licenseAsync.valueOrNull;
 
-    // Wait for entitlement check before rendering.
+    // Wait for license check before rendering.
     // Showing shimmer prevents premium users from ever seeing lock icons.
-    final entitlementState = entitlementAsync.valueOrNull;
-    if (entitlementState == null || entitlementState.isLoading) {
+    if (licenseState == null || licenseState.isLoading) {
       return const _ArchiveShimmer();
     }
 
-    final isPremium = entitlementState.isPremium;
+    final isPremium = licenseState.isPremium;
 
     return archiveAsync.when(
       loading: () => const _ArchiveShimmer(),
@@ -40,18 +42,20 @@ class ArchiveSection extends ConsumerWidget {
           ),
       },
     );
-  }                                                        // ← closing build()
+  }                                                      // ← closing build()
 }                                                          // ← closing ArchiveSection
 
 // ── Archive list ──────────────────────────────────────────────────────────────
 
 class _ArchiveList extends StatelessWidget {
-  final List<({StoryModel morning, StoryModel night})> days;
+  // FIXED: Added question marks here to accept nullable stories!
+  final List<({StoryModel? morning, StoryModel? night})> days;
   final bool isPremium;
 
   const _ArchiveList({required this.days, required this.isPremium});
 
   String _formatDate(String dateKey) {
+    if (dateKey.isEmpty) return '';
     final parts = dateKey.split('-');
     if (parts.length != 3) return dateKey;
     final dt = DateTime(
@@ -110,15 +114,20 @@ class _ArchiveList extends StatelessWidget {
           ),
 
           // ── One row per archived day ────────────────────────────────────
-          ...days.map((day) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _DayRow(
-              morning:   day.morning,
-              night:     day.night,
-              isPremium: isPremium,
-              dateLabel: _formatDate(day.morning.date),
-            ),
-          )),
+          ...days.map((day) {
+            // Safely grab the date from whichever story actually exists
+            final dateKey = day.morning?.date ?? day.night?.date ?? '';
+            
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _DayRow(
+                morning:   day.morning,
+                night:     day.night,
+                isPremium: isPremium,
+                dateLabel: _formatDate(dateKey),
+              ),
+            );
+          }),
 
           const SizedBox(height: 16),
         ]),
@@ -130,10 +139,11 @@ class _ArchiveList extends StatelessWidget {
 // ── One day row ───────────────────────────────────────────────────────────────
 
 class _DayRow extends StatelessWidget {
-  final StoryModel morning;
-  final StoryModel night;
-  final bool       isPremium;
-  final String     dateLabel;
+  // FIXED: Allowing nulls in the row configuration
+  final StoryModel? morning;
+  final StoryModel? night;
+  final bool        isPremium;
+  final String      dateLabel;
 
   const _DayRow({
     required this.morning,
@@ -161,17 +171,17 @@ class _DayRow extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _ArchiveCard(
-                story:     morning,
-                isPremium: isPremium,
-              ),
+              // FIXED: If morning is missing, show an empty invisible box to hold layout space
+              child: morning != null 
+                  ? _ArchiveCard(story: morning!, isPremium: isPremium)
+                  : const SizedBox(),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _ArchiveCard(
-                story:     night,
-                isPremium: isPremium,
-              ),
+              // FIXED: Same safe-check for the night story
+              child: night != null 
+                  ? _ArchiveCard(story: night!, isPremium: isPremium)
+                  : const SizedBox(),
             ),
           ],
         ),
@@ -197,7 +207,7 @@ class _ArchiveCardState extends State<_ArchiveCard> {
 
   void _onTap(BuildContext context) {
     if (!widget.isPremium) {
-      PaywallScreen.show(context);
+      LicenseScreen.show(context);
       return;
     }
     Navigator.of(context).push(

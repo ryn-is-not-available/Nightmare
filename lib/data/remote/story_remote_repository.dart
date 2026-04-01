@@ -36,13 +36,8 @@ class StoryRemoteRepository {
   // ── Public API ────────────────────────────────────────────────────────────
 
   /// Returns the morning and night stories for today.
-  ///
-  /// Throws:
-  ///   [SocketException]      — device has no internet
-  ///   [StoryNotFoundException] — document exists but has no data, or
-  ///                              today's document does not exist yet
-  ///   [StoryFetchException]  — Firestore error or malformed payload
-  Future<({StoryModel morning, StoryModel night})> fetchTodayStories() async {
+  /// Null indicates the story hasn't dropped yet.
+  Future<({StoryModel? morning, StoryModel? night})> fetchTodayStories() async {
     final date = _todayKey;
 
     try {
@@ -52,36 +47,33 @@ class StoryRemoteRepository {
           .get(const GetOptions(source: Source.serverAndCache));
 
       // ── Document missing ──────────────────────────────────────────────
+      // If the document doesn't exist yet (e.g., at midnight before dawn drop),
+      // we gracefully return nulls so the UI displays two Locked cards!
       if (!doc.exists || doc.data() == null) {
-        throw StoryNotFoundException(
-          "No stories found for $date. "
-          "The editor may not have published today's content yet.",
-        );
+        return (morning: null, night: null);
       }
 
       final data = doc.data()!;
 
-      // ── Required maps must be present ─────────────────────────────────
+      // ── Parse whatever is available ─────────────────────────────────
       final morningMap = data['morning'];
       final nightMap   = data['night'];
 
-      if (morningMap == null || nightMap == null) {
-        throw StoryFetchException(
-          "Document '$date' is missing a 'morning' or 'night' map.",
-        );
-      }
-
       return (
-        morning: _parseStory(
-          map:           morningMap as Map<String, dynamic>,
-          date:          date,
-          isMorningStory: true,
-        ),
-        night: _parseStory(
-          map:           nightMap as Map<String, dynamic>,
-          date:          date,
-          isMorningStory: false,
-        ),
+        morning: morningMap != null 
+            ? _parseStory(
+                map:            morningMap as Map<String, dynamic>,
+                date:           date,
+                isMorningStory: true,
+              )
+            : null,
+        night: nightMap != null 
+            ? _parseStory(
+                map:            nightMap as Map<String, dynamic>,
+                date:           date,
+                isMorningStory: false,
+              )
+            : null,
       );
 
     } on SocketException {
@@ -142,10 +134,10 @@ class StoryRemoteRepository {
   /// Fetches the last [days] days of stories excluding today.
   /// Returns a list of pairs sorted newest first.
   /// Documents that don't exist yet are silently skipped.
-  Future<List<({StoryModel morning, StoryModel night})>> fetchArchiveStories({
+  Future<List<({StoryModel? morning, StoryModel? night})>> fetchArchiveStories({
     int days = 6,
   }) async {
-    final results = <({StoryModel morning, StoryModel night})>[];
+    final results = <({StoryModel? morning, StoryModel? night})>[];
 
     for (int i = 1; i <= days; i++) {
       final date = _dateKey(DateTime.now().subtract(Duration(days: i)));
@@ -162,19 +154,24 @@ class StoryRemoteRepository {
         final morningMap = data['morning'];
         final nightMap   = data['night'];
 
-        if (morningMap == null || nightMap == null) continue;
+        // If BOTH are completely missing, skip the day. 
+        if (morningMap == null && nightMap == null) continue;
 
         results.add((
-          morning: _parseStory(
-            map:           morningMap as Map<String, dynamic>,
-            date:          date,
-            isMorningStory: true,
-          ),
-          night: _parseStory(
-            map:           nightMap as Map<String, dynamic>,
-            date:          date,
-            isMorningStory: false,
-          ),
+          morning: morningMap != null 
+              ? _parseStory(
+                  map:            morningMap as Map<String, dynamic>,
+                  date:           date,
+                  isMorningStory: true,
+                )
+              : null,
+          night: nightMap != null 
+              ? _parseStory(
+                  map:            nightMap as Map<String, dynamic>,
+                  date:           date,
+                  isMorningStory: false,
+                )
+              : null,
         ));
       } catch (_) {
         // Skip days with missing or malformed documents silently

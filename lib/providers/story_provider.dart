@@ -25,12 +25,12 @@ class DailyStoriesLoading extends DailyStoriesState {
 }
 
 class DailyStoriesLoaded extends DailyStoriesState {
-  final StoryModel morning;
-  final StoryModel night;
-  final bool       fromCache;
+  final StoryModel? morning; // <-- Made nullable
+  final StoryModel? night;   // <-- Made nullable
+  final bool        fromCache;
   const DailyStoriesLoaded({
-    required this.morning,
-    required this.night,
+    this.morning,            // <-- Removed 'required'
+    this.night,              // <-- Removed 'required'
     this.fromCache = false,
   });
 }

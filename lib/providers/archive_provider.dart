@@ -14,11 +14,10 @@ class ArchiveLoading extends ArchiveState {
 }
 
 class ArchiveLoaded extends ArchiveState {
-  /// Each entry is one day — morning and night pair
-  final List<({StoryModel morning, StoryModel night})> days;
+  // Add the question marks right here!
+  final List<({StoryModel? morning, StoryModel? night})> days;
   const ArchiveLoaded(this.days);
 }
-
 class ArchiveEmpty extends ArchiveState {
   const ArchiveEmpty();
 }

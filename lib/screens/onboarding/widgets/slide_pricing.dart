@@ -11,7 +11,7 @@ class SlidePricing extends StatelessWidget {
     return GestureDetector(
       onTap: onNext,
       child: Container(
-        color: AppColors.void_black,
+        color:   AppColors.void_black,
         padding: const EdgeInsets.symmetric(horizontal: 28),
         child: Column(
           mainAxisAlignment:  MainAxisAlignment.center,
@@ -30,7 +30,7 @@ class SlidePricing extends StatelessWidget {
 
             const SizedBox(height: 36),
 
-            // ── Free tier card ────────────────────────────────────────────
+            // ── Free tier ─────────────────────────────────────────────────
             _PricingCard(
               label:    'FREE',
               price:    '\$0',
@@ -39,17 +39,17 @@ class SlidePricing extends StatelessWidget {
               features: const [
                 "Today's morning story",
                 "Today's night story",
-                'Full audio narration',
                 'Offline reading',
               ],
               locked: const [
+                'Full audio narration',
                 'Story vault (older than 24hrs)',
               ],
             ),
 
             const SizedBox(height: 16),
 
-            // ── Premium tier card ─────────────────────────────────────────
+            // ── Premium tier ──────────────────────────────────────────────
             _PricingCard(
               label:    'PREMIUM',
               price:    '\$6.99',
@@ -57,33 +57,39 @@ class SlidePricing extends StatelessWidget {
               color:    AppColors.bloodRed,
               features: const [
                 'Everything in Free',
-                'Full story vault — every nightmare',
+                'Full audio narration',
+                'Full Vault — every nightmare, unlocked forever',
                 'New stories the moment they drop',
-                'Support independent horror writers',
               ],
-              locked:   const [],
+              locked:    const [],
               highlight: true,
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 32),
 
-            // ── Ad-free tier ──────────────────────────────────────────────
+            // ── 3 day trial callout ───────────────────────────────────────
             Container(
-              padding:    const EdgeInsets.symmetric(
+              padding: const EdgeInsets.symmetric(
                   horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                border:       Border.all(
-                    color: AppColors.cardBorder, width: 0.5),
+                border: Border.all(
+                    color: AppColors.bloodRed.withOpacity(0.3),
+                    width: 0.5),
                 borderRadius: BorderRadius.circular(4),
+                color: AppColors.bloodRed.withOpacity(0.05),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.block, color: AppColors.mutedText, size: 16),
-                  const SizedBox(width: 12),
+                  const Icon(
+                    Icons.auto_awesome_rounded,
+                    color: AppColors.bloodRed,
+                    size:  14,
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Ad-Free Experience — \$1.99/mo\n'
-                      'Remove all ads. Stories stay free.',
+                      '3-day free trial included. '
+                      'Cancel anytime before it ends.',
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         height:   1.5,
@@ -95,21 +101,24 @@ class SlidePricing extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 36),
 
             Row(
               children: [
                 Text(
                   'TAP TO CONTINUE',
                   style: GoogleFonts.inter(
-                    fontSize:   9,
+                    fontSize:      9,
                     letterSpacing: 3,
-                    color:      AppColors.dimText,
+                    color:         AppColors.dimText,
                   ),
                 ),
                 const SizedBox(width: 8),
                 const Icon(
-                    Icons.arrow_forward, color: AppColors.dimText, size: 12),
+                  Icons.arrow_forward,
+                  color: AppColors.dimText,
+                  size:  12,
+                ),
               ],
             ),
           ],
@@ -146,7 +155,8 @@ class _PricingCard extends StatelessWidget {
         color:        highlight
             ? AppColors.bloodRed.withOpacity(0.08)
             : AppColors.cardSurface,
-        border:       Border.all(color: color, width: highlight ? 1 : 0.5),
+        border:       Border.all(
+            color: color, width: highlight ? 1 : 0.5),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
@@ -157,10 +167,10 @@ class _PricingCard extends StatelessWidget {
               Text(
                 label,
                 style: GoogleFonts.inter(
-                  fontSize:   9,
-                  fontWeight: FontWeight.w700,
+                  fontSize:      9,
+                  fontWeight:    FontWeight.w700,
                   letterSpacing: 3,
-                  color:      color,
+                  color:         color,
                 ),
               ),
               const Spacer(),
@@ -209,7 +219,9 @@ class _Row extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            locked ? Icons.lock_outline_rounded : Icons.check_rounded,
+            locked
+                ? Icons.lock_outline_rounded
+                : Icons.check_rounded,
             size:  12,
             color: locked ? AppColors.dimText : AppColors.bloodRed,
           ),
@@ -218,8 +230,10 @@ class _Row extends StatelessWidget {
             child: Text(
               text,
               style: GoogleFonts.inter(
-                fontSize: 11,
-                color:    locked ? AppColors.dimText : AppColors.mutedText,
+                fontSize:   11,
+                color:      locked
+                    ? AppColors.dimText
+                    : AppColors.mutedText,
                 decoration: locked
                     ? TextDecoration.lineThrough
                     : TextDecoration.none,

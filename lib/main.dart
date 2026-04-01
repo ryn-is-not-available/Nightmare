@@ -1,79 +1,72 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'firebase_options.dart';
 import 'core/theme/app_theme.dart';
 import 'data/local/story_local_repository.dart';
 import 'data/local/progress_repository.dart';
 import 'data/local/onboarding_repository.dart';
+import 'data/local/streak_repository.dart';
 import 'models/story_model.dart';
-import 'services/push_notification_service.dart';
-import 'services/revenue_cat_service.dart';
 import 'screens/splash/splash_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
+import 'data/local/license_repository.dart';
 
+// ── Conditional imports for mobile-only packages ──────────────────────────────
+// On web these resolve to stub files that are no-ops.
+// On mobile they resolve to the real implementations.
+
+import 'services/audio_background_initializer.dart';
+import 'services/push_notification_service.dart'
+    if (dart.library.html) 'services/stub/push_notification_stub.dart';
 
 void main() async {
-  final binding = WidgetsFlutterBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized();
 
-  // Keep native splash visible until we are ready
-  FlutterNativeSplash.preserve(widgetsBinding: binding);
+  // ── Mobile only setup ─────────────────────────────────────────────────────
+  if (!kIsWeb) {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
 
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor:                    Colors.transparent,
+      statusBarIconBrightness:           Brightness.light,
+      systemNavigationBarColor:          Color(0xFF000000),
+      systemNavigationBarIconBrightness: Brightness.light,
+    ));
 
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor:                    Colors.transparent,
-    statusBarIconBrightness:           Brightness.light,
-    systemNavigationBarColor:          Color(0xFF000000),
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
+    // Initialize background audio on mobile only
+    await AudioBackgroundInitializer.init();
+  }
 
-  await JustAudioBackground.init(
-    androidNotificationChannelId:   'com.nightmare.daily.audio',
-    androidNotificationChannelName: 'Nightmare Daily Audio',
-    androidNotificationOngoing:     true,
-    androidStopForegroundOnPause:   true,
-    androidNotificationIcon:        'drawable/launch_background',
-    preloadArtwork:                 false,
-  );
-
-  // Remove native splash — Flutter splash takes over from here
-  FlutterNativeSplash.remove();
-
-  runApp(
-    const ProviderScope(
-      child: NightmareDaily(),
-    ),
-  );
-}
-
-// ── All heavy init — runs in parallel with splash animation ──────────────────
-
-Future<void> appInit() async {
+  // ── Firebase — works on all platforms ────────────────────────────────────
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  await PushNotificationService.instance.initialize();
-  await RevenueCatService.instance.initialize();
+  // ── Mobile only services ──────────────────────────────────────────────────
+  if (!kIsWeb) {
+    await PushNotificationService.instance.initialize();
+  }
 
+  // ── Hive — works on web via IndexedDB ─────────────────────────────────────
   await Hive.initFlutter();
   Hive.registerAdapter(StoryModelAdapter());
   await StoryLocalRepository.openBox();
   await ProgressRepository.openBox();
   await OnboardingRepository.openBox();
+  await StreakRepository.openBox();
+  await LicenseRepository.openBox();
 
+
+  // ── Pre-cache fonts ───────────────────────────────────────────────────────
   await GoogleFonts.pendingFonts([
     GoogleFonts.cinzel(),
     GoogleFonts.lora(),
@@ -81,9 +74,13 @@ Future<void> appInit() async {
     GoogleFonts.cormorantGaramond(),
     GoogleFonts.inter(),
   ]);
-}
 
-// ── Root app ──────────────────────────────────────────────────────────────────
+  runApp(
+    const ProviderScope(
+      child: NightmareDaily(),
+    ),
+  );
+}
 
 class NightmareDaily extends StatelessWidget {
   const NightmareDaily({super.key});
@@ -101,8 +98,6 @@ class NightmareDaily extends StatelessWidget {
   }
 }
 
-// ── Entry point — decides splash vs onboarding vs home ───────────────────────
-
 class _AppEntry extends StatelessWidget {
   const _AppEntry();
 
@@ -110,9 +105,9 @@ class _AppEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     return SplashScreen(
       onInitComplete: () async {
-        await appInit();
+        // Record app open for streak tracking
+        await StreakRepository().recordOpen();
 
-        // After init, navigate to the correct screen
         final hasSeenOnboarding =
             OnboardingRepository().hasSeenOnboarding;
 

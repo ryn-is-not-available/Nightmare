@@ -9,6 +9,8 @@ import 'widgets/story_card.dart';
 import 'widgets/loading_shimmer.dart';
 import 'widgets/error_view.dart';
 import 'widgets/archive_section.dart';
+import 'widgets/streak_widget.dart';
+import '../widgets/locked_story_card.dart'; // <-- Added this import
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -56,6 +58,19 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
 
+            // ── Streak counter ────────────────────────────────────────────
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.screenPadding,
+                0,
+                AppConstants.screenPadding,
+                16,
+              ),
+              sliver: const SliverToBoxAdapter(
+                child: StreakWidget(),
+              ),
+            ),
+
             // ── Today's story cards ───────────────────────────────────────
             storiesAsync.when(
               loading: () => const SliverToBoxAdapter(
@@ -91,9 +106,19 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
-                        StoryCard(story: morning),
+                        // <-- Changed this to handle nulls
+                        if (morning != null)
+                          StoryCard(story: morning)
+                        else
+                          const LockedStoryCard(isMorning: true),
+                          
                         const SizedBox(height: 16),
-                        StoryCard(story: night),
+                        
+                        // <-- Changed this to handle nulls
+                        if (night != null)
+                          StoryCard(story: night)
+                        else
+                          const LockedStoryCard(isMorning: false),
                       ]),
                     ),
                   ),

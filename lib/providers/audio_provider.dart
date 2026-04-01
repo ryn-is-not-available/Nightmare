@@ -13,7 +13,7 @@ final progressRepositoryProvider = Provider<ProgressRepository>(
 // ── Main audio provider ───────────────────────────────────────────────────────
 
 final audioServiceProvider =
-    AsyncNotifierProvider.autoDispose<AudioNotifier, AudioUiState>(
+    AsyncNotifierProvider<AudioNotifier, AudioUiState>(
   AudioNotifier.new,
 );
 
@@ -65,7 +65,7 @@ class AudioUiState {
 
 // ── Notifier ──────────────────────────────────────────────────────────────────
 
-class AudioNotifier extends AutoDisposeAsyncNotifier<AudioUiState> {
+class AudioNotifier extends AsyncNotifier<AudioUiState> {
   late final NightmareAudioService _service;
   late final ProgressRepository    _progress;
 
@@ -305,6 +305,15 @@ class AudioNotifier extends AutoDisposeAsyncNotifier<AudioUiState> {
   }
 
   Future<void> togglePlayPause() => _service.togglePlayPause();
+
+  Future<void> pause() async {
+    // If it's playing, we toggle it to pause. 
+    if (state.valueOrNull?.isPlaying == true) {
+      await _service.togglePlayPause();
+    }
+    await _persistCurrentPosition();
+    _stopSaveTimer();
+  }
 
   Future<void> seekTo(Duration position) async {
     await _service.seekTo(position);

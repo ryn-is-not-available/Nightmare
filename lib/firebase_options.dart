@@ -17,10 +17,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -59,10 +56,22 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCjkYJSzN03oaJ9a02xsmq6rAyS7dpuERY',
-    appId: '1:239369954508:ios:9920d3ad32a2b0bc1ace69',
+    appId: '1:239369954508:ios:784055f1e9d7d7a61ace69',
     messagingSenderId: '239369954508',
     projectId: 'nightmare-daily',
     storageBucket: 'nightmare-daily.firebasestorage.app',
-    iosBundleId: 'com.nightmaredaily.app',
+    iosClientId: '239369954508-0j6g5ht7ga8vacqv6h4sj3itklhurulk.apps.googleusercontent.com',
+    iosBundleId: 'com.rxxxn.nightmaredaily',
   );
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyCCbqLgbB92hsTcZaL4i2QFtsYJvz59V5E',
+    appId: '1:239369954508:web:d0dc16fcaeec8c271ace69',
+    messagingSenderId: '239369954508',
+    projectId: 'nightmare-daily',
+    authDomain: 'nightmare-daily.firebaseapp.com',
+    storageBucket: 'nightmare-daily.firebasestorage.app',
+    measurementId: 'G-Q9C1RBDSL7',
+  );
+
 }
