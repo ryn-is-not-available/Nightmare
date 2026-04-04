@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -36,8 +36,8 @@ class NotificationBannerService {
       onDidReceiveNotificationResponse: _onTap,
     );
 
-    if (Platform.isAndroid) {
-      // ── THE FIX: Use Dart's generic <T> syntax, not parentheses ─────────
+    // ── THE FIX: Do not run Android platform code if we are on Web ─────────
+    if (!kIsWeb && Platform.isAndroid) {
       final androidImpl = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
 
@@ -87,6 +87,8 @@ class NotificationBannerService {
       iOS:     iosDetails,
     );
 
+    // Note: flutter_local_notifications has limited support on web.
+    // If you want custom foreground web popups later, we can build a custom Flutter SnackBar here instead.
     await _plugin.show(
       id:                  0,
       title:               title,

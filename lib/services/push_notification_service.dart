@@ -1,8 +1,9 @@
-import 'dart:io';
+// 🔥 FIX: Removed 'dart:io' to prevent Flutter Web from crashing!
+import 'package:flutter/foundation.dart'; 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
+
 import 'notification_banner_service.dart';
-import 'token_upload_service.dart';
+import 'token_upload_service.dart'; // Assume this saves to Firestore
 
 class PushNotificationService {
   PushNotificationService._();
@@ -25,13 +26,13 @@ class PushNotificationService {
 
   Future<void> _requestPermission() async {
     final settings = await _messaging.requestPermission(
-      alert:         true,
-      announcement:  false,
-      badge:         true,
-      carPlay:       false,
+      alert:        true,
+      announcement: false,
+      badge:        true,
+      carPlay:      false,
       criticalAlert: false,
-      provisional:   false,
-      sound:         true,
+      provisional:  false,
+      sound:        true,
     );
 
     if (kDebugMode) {
@@ -39,16 +40,28 @@ class PushNotificationService {
     }
   }
 
-  // ── 2. Token fetch + upload ────────────────────────────────────────────────
+  // ── 2. Token fetch + upload (WEB SAFE FIX) ─────────────────────────────────
 
   Future<void> _fetchAndUploadToken() async {
     try {
-      if (Platform.isIOS) {
-        final apns = await _messaging.getAPNSToken();
-        if (kDebugMode) print('[FCM] APNs token: $apns');
+      String? token;
+
+      if (kIsWeb) {
+        // ── PWA / WEB LOGIC ──
+        token = await _messaging.getToken(
+          // 🔥 FIX: Corrected the '0' to 'O' from your Firebase console screenshot!
+          vapidKey: "BDWhlnGEF4pJvsECuUsgOVsA6G08yZZkfqXXcB0NOmkjz127oOGxbbjCZCyTvPN1XMoUtbJf5UkqHWJayDzJJ4c", 
+        );
+      } else {
+        // ── MOBILE LOGIC ──
+        // 🔥 FIX: Using defaultTargetPlatform instead of dart:io!
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          final apns = await _messaging.getAPNSToken();
+          if (kDebugMode) print('[FCM] APNs token: $apns');
+        }
+        token = await _messaging.getToken();
       }
 
-      final token = await _messaging.getToken();
       if (token == null) return;
 
       if (kDebugMode) {

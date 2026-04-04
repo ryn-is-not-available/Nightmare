@@ -10,7 +10,8 @@ import 'widgets/loading_shimmer.dart';
 import 'widgets/error_view.dart';
 import 'widgets/archive_section.dart';
 import 'widgets/streak_widget.dart';
-import '../widgets/locked_story_card.dart'; // <-- Added this import
+import '../widgets/locked_story_card.dart'; 
+import '../../services/push_notification_service.dart'; // 🔥 FIX: Added this import
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -21,6 +22,17 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.void_black,
+      
+      // 🔥 FIX: Added a Floating Action Button to trigger the web popup manually!
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: Colors.red[900], 
+        onPressed: () async {
+          debugPrint("Button Clicked: Forcing permission request!");
+          await PushNotificationService.instance.initialize();
+        },
+        child: const Icon(Icons.notifications_active, color: Colors.white),
+      ),
+
       body: SafeArea(
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
@@ -106,7 +118,6 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
-                        // <-- Changed this to handle nulls
                         if (morning != null)
                           StoryCard(story: morning)
                         else
@@ -114,7 +125,6 @@ class HomeScreen extends ConsumerWidget {
                           
                         const SizedBox(height: 16),
                         
-                        // <-- Changed this to handle nulls
                         if (night != null)
                           StoryCard(story: night)
                         else

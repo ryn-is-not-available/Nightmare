@@ -18,12 +18,7 @@ import 'screens/onboarding/onboarding_screen.dart';
 import 'data/local/license_repository.dart';
 
 // ── Conditional imports for mobile-only packages ──────────────────────────────
-// On web these resolve to stub files that are no-ops.
-// On mobile they resolve to the real implementations.
-
 import 'services/audio_background_initializer.dart';
-import 'services/push_notification_service.dart'
-    if (dart.library.html) 'services/stub/push_notification_stub.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,10 +46,8 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // ── Mobile only services ──────────────────────────────────────────────────
-  if (!kIsWeb) {
-    await PushNotificationService.instance.initialize();
-  }
+  // 🔥 FIX: Removed PushNotificationService.instance.initialize() from here
+  // so the browser doesn't block the popup on load!
 
   // ── Hive — works on web via IndexedDB ─────────────────────────────────────
   await Hive.initFlutter();
@@ -64,7 +57,6 @@ void main() async {
   await OnboardingRepository.openBox();
   await StreakRepository.openBox();
   await LicenseRepository.openBox();
-
 
   // ── Pre-cache fonts ───────────────────────────────────────────────────────
   await GoogleFonts.pendingFonts([

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../providers/audio_provider.dart';
+import '../../../services/premium_service.dart'; // <-- Added Premium Service
 
 class AudioBar extends ConsumerWidget {
   const AudioBar({super.key});
@@ -12,6 +13,129 @@ class AudioBar extends ConsumerWidget {
     final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
     final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
     return '$m:$s';
+  }
+
+  // ── Paywall Dialogs ─────────────────────────────────────────────────────
+  void _showPaywallPopup(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: AppColors.cardSurface,
+          shape: RoundedRectangleBorder(
+            side: const BorderSide(color: AppColors.cardBorder, width: 1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          title: Text(
+            "Unlock the Nightmare 🩸",
+            style: GoogleFonts.inter(
+              color: AppColors.offWhite,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: Text(
+            "The full immersive audio experience is for Premium victims only. Upgrade now or enter your Whop License Key to unlock.",
+            style: GoogleFonts.inter(color: AppColors.mutedText, fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _showEnterKeyDialog(context);
+              },
+              child: Text(
+                "I have a Key",
+                style: GoogleFonts.inter(color: AppColors.dimText),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                // TODO: Launch your Whop checkout URL here
+                Navigator.pop(context);
+              },
+              child: Text(
+                "Get Premium",
+                style: GoogleFonts.inter(
+                  color: AppColors.bloodRed,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showEnterKeyDialog(BuildContext context) {
+    final keyController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: AppColors.cardSurface,
+          shape: RoundedRectangleBorder(
+            side: const BorderSide(color: AppColors.cardBorder, width: 1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          title: Text(
+            "Enter License Key",
+            style: GoogleFonts.inter(color: AppColors.offWhite),
+          ),
+          content: TextField(
+            controller: keyController,
+            style: GoogleFonts.inter(color: AppColors.offWhite),
+            cursorColor: AppColors.bloodRed,
+            decoration: InputDecoration(
+              hintText: "XXXX-XXXX-XXXX-XXXX",
+              hintStyle: GoogleFonts.inter(color: AppColors.dimText),
+              enabledBorder: const UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.cardBorder),
+              ),
+              focusedBorder: const UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.bloodRed),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                "Cancel",
+                style: GoogleFonts.inter(color: AppColors.dimText),
+              ),
+            ),
+            TextButton(
+              onPressed: () async {
+                if (keyController.text.trim().isNotEmpty) {
+                  await PremiumService.saveLicenseKey(keyController.text);
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Key saved! Try playing the audio again.',
+                          style: GoogleFonts.inter(color: AppColors.offWhite),
+                        ),
+                        backgroundColor: AppColors.cardSurface,
+                        duration: const Duration(seconds: 3),
+                      ),
+                    );
+                  }
+                }
+              },
+              child: Text(
+                "Unlock",
+                style: GoogleFonts.inter(
+                  color: AppColors.bloodRed,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -98,9 +222,23 @@ class AudioBar extends ConsumerWidget {
                   isPlaying:   ui.isPlaying,
                   isBuffering: ui.isBuffering,
                   isLoaded:    ui.isLoaded,
-                  onTap:       () => ref
-                      .read(audioServiceProvider.notifier)
-                      .togglePlayPause(),
+                  onTap:       () async {
+                    // ── PAYWALL INTERCEPT LOGIC ──
+                    if (ui.isPlaying) {
+                      // If it's already playing, let them pause it normally
+                      ref.read(audioServiceProvider.notifier).togglePlayPause();
+                    } else {
+                      // If they want to play, check Whop key first
+                      bool hasAccess = await PremiumService.isUserPremium();
+                      if (hasAccess) {
+                        ref.read(audioServiceProvider.notifier).togglePlayPause();
+                      } else {
+                        if (context.mounted) {
+                          _showPaywallPopup(context);
+                        }
+                      }
+                    }
+                  },
                 ),
 
                 const SizedBox(width: 24),
